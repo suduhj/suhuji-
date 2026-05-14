@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flutter pub *)",
+      "Bash(flutter analyze *)",
+      "Bash(rm -f \"C:/Users/xiaopc/Desktop/运动修仙.apk\")",
+      "Bash(FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn flutter build apk --release)",
+      "Bash(cp \"d:/VScode project/xiuxian_app/build/app/outputs/flutter-apk/app-release.apk\" \"C:/Users/xiaopc/Desktop/运动修仙.apk\")",
+      "Read(//c/Users/xiaopc/Desktop/**)"
+    ]
+  }
+}
