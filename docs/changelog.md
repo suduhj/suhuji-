@@ -53,3 +53,32 @@
 - 创建 devlog/ 开发日志
 - 创建 CLAUDE.md 项目指引
 - 原始代码备份 lib_backup/
+
+### 第六阶段：规范与修为页完善（2026-05-16）
+- 增强文档体系：任务书、开发工作流、测试策略、每日开发日志模板
+- 排查 `flutter analyze` 超时，确认主要由 SDK cache 权限/锁文件与 Git safe.directory 问题导致
+- 记录清华镜像风险：本机 Flutter cache 缺 Android debug artifacts，debug 运行前需切换到 storage.flutter-io.cn 并补齐 cache
+- 将 README 从 Flutter 默认模板改为项目说明
+- 修复 analyzer info 级 lint，`flutter analyze --no-pub` 清零
+- 完善“修为”Tab：当前境界概览、阶段进度、突破所需灵力、境界速查表
+- 新增修为 Tab widget 冒烟测试
+
+### 第七阶段：仙府页完善（2026-05-16）
+- 完善”仙府”Tab：主题偏好、身体参数、本地数据摘要、管理面板入口
+- 主题偏好写入本地存储，App 启动后恢复上次选择
+- 体重参数写入 `CultivationSystem.bodyWeight` 并持久化，但不接入运动灵力公式
+- 为 HomeScreen 的 TextEditingController 补充 dispose
+- 新增仙府 Tab widget 冒烟测试
+
+### v1.3.8 — Bug 修复与文档规范统一（2026-05-17）
+**Bug 修复**
+- 修复体重对话框 TextEditingController 提前释放导致红屏
+- 修复管理面板 dispose 时调用 setState 导致框架断言失败
+- 修复主题恢复在 initState 中触发 build 阶段 rebuild
+
+**文档规范**
+- CLAUDE.md 新增”执行原则”和”需求转化流程”：用户需求 → 任务书 → 技术规范 → 分阶段验收
+- 全部规范文档统一验收命令为标准 `flutter analyze` / `flutter test`（去掉 `--no-pub`）
+- 更新镜像问题描述为”有稳定 workaround”，从待办移除
+- 测试策略移除阶段 2 引用，改为通用最小测试清单
+- README 命令和环境说明同步更新

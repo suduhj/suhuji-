@@ -30,7 +30,7 @@ class _AdminScreenState extends State<AdminScreen> {
 
   @override
   void dispose() {
-    _apply();
+    _syncFromFields();
     _totalCtrl.dispose();
     _todayCtrl.dispose();
     _weightCtrl.dispose();
@@ -39,13 +39,17 @@ class _AdminScreenState extends State<AdminScreen> {
     super.dispose();
   }
 
-  void _apply({bool showMsg = false}) {
+  void _syncFromFields() {
     widget.system.totalSpiritEnergy = int.tryParse(_totalCtrl.text) ?? widget.system.totalSpiritEnergy;
     widget.system.todaySpiritEnergy = int.tryParse(_todayCtrl.text) ?? widget.system.todaySpiritEnergy;
     widget.system.bodyWeight = double.tryParse(_weightCtrl.text) ?? widget.system.bodyWeight;
     widget.system.consecutiveDays = int.tryParse(_streakCtrl.text) ?? widget.system.consecutiveDays;
     widget.system.streakBonus = double.tryParse(_bonusCtrl.text) ?? widget.system.streakBonus;
     widget.system.streakBonus = CultivationConfig.streakBonus(widget.system.consecutiveDays);
+  }
+
+  void _apply({bool showMsg = false}) {
+    _syncFromFields();
     if (showMsg && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('✓ 数据已更新'), backgroundColor: Colors.green, duration: Duration(seconds: 1)),

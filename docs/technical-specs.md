@@ -1,62 +1,106 @@
 # 运动修仙 App — 技术规范
 
-## 技术栈
-- Flutter SDK: ^3.10.7
-- 语言: Dart
-- 状态管理: ValueNotifier（主题切换）+ 本地 StatefulWidget
-- 持久化: 自定义 LocalStorage（dart:io JSON 文件）
-- 图标: flutter_launcher_icons ^0.14.3
+## Agent 工作入口
+- 先读 `CLAUDE.md`，再读 `docs/task-book.md`、本文件、`docs/design-specs.md`、`docs/testing-strategy.md` 和 `docs/development-workflow.md`。
+- 每次开发前创建或更新 `devlog/YYYY-MM-DD.md`。
+- 当前阶段只做任务书允许的改动；不在功能阶段顺手重构无关文件。
+- 修改后必须记录验收结果；命令无法执行时，要把原因写入当天日志。
 
-## 项目结构
+## 技术栈
+- Flutter SDK: `^3.10.7`
+- 语言: Dart
+- 状态管理: `ValueNotifier`（主题切换）+ 本地 `StatefulWidget`
+- 持久化: 自定义 `LocalStorage`（`dart:io` JSON 文件）
+- 图标: `flutter_launcher_icons ^0.14.3`
+- 优先平台: Android APK
+
+## 架构边界
 ```
 lib/
-├── main.dart                     # 入口，AnimatedTheme + RouteObserver
+├── main.dart                     # 入口，ThemeMode 监听，RouteObserver
 ├── theme/
 │   ├── app_theme.dart            # 双主题 ThemeData（light/dark）
 │   └── theme_provider.dart       # ValueNotifier<ThemeMode>
 ├── models/
 │   ├── cultivation.dart          # Realm/Stage 枚举 + realmColor()
-│   ├── cultivation_config.dart   # 境界配置（配额/上限/反作弊参数）
-│   ├── cultivation_system.dart   # CultivationSystem 核心逻辑
-│   └── exercise_config.dart      # 运动定义/计算器/AntiCheatValidator
+│   ├── cultivation_config.dart   # 境界配置、上限、阈值、反作弊参数
+│   ├── cultivation_system.dart   # 境界、连续修炼、每日上限、历史记录
+│   └── exercise_config.dart      # 运动定义、输入、计算器、AntiCheatValidator
 ├── screens/
-│   ├── home_screen.dart          # 主页面（四Tab）
-│   ├── exercise_screen.dart      # 运动选择页面（备用，功能已迁入功法Tab）
-│   ├── breakthrough_screen.dart  # 渡劫突破动画
+│   ├── home_screen.dart          # 四 Tab 主页面，当前主要业务入口
+│   ├── exercise_screen.dart      # 备用运动选择页，功能已迁入功法 Tab
+│   ├── breakthrough_screen.dart  # 升境突破动画
 │   └── admin_screen.dart         # 管理面板
 ├── widgets/
-│   ├── base_card.dart            # 基础卡片（深色毛玻璃/浅色纯平）
+│   ├── base_card.dart            # 基础卡片
 │   ├── primary_button.dart       # 主按钮
 │   ├── accent_button.dart        # 强调按钮
-│   ├── progress_ring.dart        # 环形进度条（CustomPainter）
-│   └── bottom_tab_bar.dart       # 底部四栏导航
+│   ├── progress_ring.dart        # 环形进度条
+│   └── bottom_tab_bar.dart       # 四栏底部导航
 └── utils/
-    └── local_storage.dart        # 本地 JSON 文件存储
+    └── local_storage.dart        # 本地 JSON 存储
 ```
 
-## 构建命令
+## 核心数据模型
+- `CultivationSystem`: 管理 `totalSpiritEnergy`、`todaySpiritEnergy`、`lastExerciseDate`、`bodyWeight`、`history`、`consecutiveDays`、`streakBonus`。
+- `RealmInfo`: 当前境界快照，包含境界、阶段、进度、距下一阶段/境界灵力、每日上限。
+- `ExerciseDefinition`: 静态运动定义，包含名称、类别、图标、基础灵力、单位和标准配速/频次。
+- `ExerciseInput`: 单次运动输入。
+- `ExerciseRecord`: 运动历史记录，包含运动名、基础灵力、实际灵力、摘要和时间戳。
+
+## 不可改规则
+- 境界系统：9 大境界，练气基础配额 1000，下一境界配额为上一境界 4 倍。
+- 阶段阈值：前期 0-10%，中期 10-30%，后期 30-60%，圆满 60-100%。
+- 运动算法保持四类：有氧竞速、高频爆发、力量抗阻、静力耐力。
+- 边际递减：`0-1500 = 1.0`，`1501-2500 = 0.7`，`2501-3000 = 0.5`，`3000+ = 0.0`。
+- 心魔劫处罚：不合理参数触发，扣除 10 灵力。
+- 突破动画只在 `newInfo.realmIndex > oldInfo.realmIndex` 时触发，降境不播放。
+- 管理面板密码保持 `12123`，除非任务书明确要求修改。
+
+## UI 与主题规则
+- 颜色优先使用 `Theme.of(context).colorScheme.*`，设计色值见 `docs/design-specs.md`。
+- 卡片优先使用 `BaseCard`；主按钮使用 `PrimaryButton`；强调按钮使用 `AccentButton`。
+- 圆角统一 `BorderRadius.circular(16)`；间距使用 4、8、16、24。
+- 禁止 `const` 与 `Theme.of(context)` 混用。
+- 禁止嵌套 `GestureDetector` 造成 `RawGestureDetector` 冲突。
+- 禁止 `IndexedStack` 包裹 `SingleChildScrollView`；Tab 当前使用条件渲染。
+- 禁止 `SizedBox` 使用负值高度。
+
+## 存储约定
+- App 数据使用 `LocalStorage` 保存 JSON 字符串，当前 key 为 `cultivation_data`。
+- 修改字段时必须兼容旧数据：`fromJson` 使用默认值，不能让旧用户数据解析崩溃。
+- 历史记录最多保留 100 条，除非任务书明确要求改变。
+- 数据迁移或清理逻辑必须写入当天日志，并补充手工验收步骤。
+
+## 验收命令
 ```powershell
-# 镜像源（必需，清华镜像缺 debug 引擎文件）
+# 国内镜像（清华镜像缺 debug 引擎时，覆盖环境变量）
 $env:FLUTTER_STORAGE_BASE_URL="https://storage.flutter-io.cn"
 
-# 分析
+# 静态分析
 flutter analyze
 
-# 运行（模拟器）
+# 测试
+flutter test
+
+# 受限环境 fallback（不能替代 Flutter analyze，但可先看 Dart analyzer 结果）
+dart --suppress-analytics analyze
+
+# 模拟器运行
 flutter run -d emulator-5554
 
 # 构建 APK
 flutter build apk --release
 ```
 
-## 已知问题与约定
-1. 清华镜像（mirrors.tuna.tsinghua.edu.cn）缺 Flutter 引擎 debug 文件，必须用 storage.flutter-io.cn
-2. Android Gradle 需在 build.gradle.kts/settings.gradle.kts 配置阿里云 Maven 镜像
-3. 禁止使用 `const` + `Theme.of(context)`（运行时值）
-4. 单层 GestureDetector，不嵌套（避免 RawGestureDetector 断言错误）
-5. Tab 切换用条件渲染，不用 IndexedStack（SingleChildScrollView 溢出）
+## 阶段验收要求
+- 文档阶段：验证链接存在、日志栏目完整、没有误改 Dart 代码。
+- 稳定性阶段：必须定位 `flutter analyze` 超时原因，并记录稳定可复现的验收命令。
+- 功能阶段：至少运行 `flutter analyze`；核心数值功能还需要补单元测试或写清手工验收数据。
+- UI 阶段：同时检查日常模式和修炼模式，避免文字溢出、主题硬编码和布局遮挡。
 
-## 数据模型
-- CultivationSystem: 管理 totalSpiritEnergy、todaySpiritEnergy、streak、history
-- ExerciseRecord: 运动记录（exerciseName、baseEnergy、actualEnergy、summary、timestamp）
-- RealmInfo: 境界信息快照（realmIndex、stageIndex、进度、所需灵力等）
+## 已知风险
+- `flutter analyze` 曾在 120 秒内未返回；阶段 2 诊断为 SDK cache 权限/锁文件与 Git `safe.directory` 问题叠加导致，提权并临时配置 safe.directory 后可运行。
+- 本机 `FLUTTER_STORAGE_BASE_URL` 环境变量指向清华镜像（`https://mirrors.tuna.tsinghua.edu.cn/flutter`），缺少部分 Android debug artifacts。当前通过每次执行 Flutter 命令前 `export FLUTTER_STORAGE_BASE_URL="https://storage.flutter-io.cn"` 覆盖解决。
+- `HomeScreen` 当前承载多个 Tab 与运动输入状态，后续开发要小步拆分或局部增强，避免一次性大重构。
+- Android Gradle 依赖可能受网络影响，必要时使用项目既有 Maven 镜像配置。
