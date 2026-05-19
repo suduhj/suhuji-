@@ -7,6 +7,7 @@ import '../models/cultivation_system.dart';
 import '../models/exercise_config.dart';
 import '../theme/theme_provider.dart';
 import '../utils/local_storage.dart';
+import '../utils/exercise_stats.dart';
 import '../widgets/base_card.dart';
 import '../widgets/progress_ring.dart';
 import '../widgets/bottom_tab_bar.dart';
@@ -1854,6 +1855,8 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 12),
           _buildLocalDataCard(tc, isDark, info, streak),
           const SizedBox(height: 12),
+          _buildExerciseStatsCard(tc, isDark),
+          const SizedBox(height: 12),
           _buildManageCard(tc, isDark),
           const SizedBox(height: 24),
         ],
@@ -2008,6 +2011,174 @@ class _HomeScreenState extends State<HomeScreen> {
             tc,
             isDark,
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExerciseStatsCard(Color tc, bool isDark) {
+    final stats = ExerciseStats(_system.history);
+    final catSummary = stats.categorySummary();
+    final daily7 = stats.dailyEnergyLast7Days();
+    final distribution = stats.exerciseDistribution();
+    final hasData = stats.totalWorkouts > 0;
+
+    return BaseCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _xianfuSectionTitle(Icons.bar_chart_outlined, '运动统计', tc, isDark),
+          if (!hasData)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: Text(
+                  '暂无运动记录，开始修炼吧！',
+                  style: TextStyle(
+                    color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            )
+          else ...[
+            const SizedBox(height: 12),
+            // 分类汇总 — 四格
+            Row(
+              children: catSummary.map((cat) {
+                return Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: tc.withValues(alpha: isDark ? 0.12 : 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          cat.totalEnergy > 0 ? formatEnergy(cat.totalEnergy) : '-',
+                          style: TextStyle(
+                            color: tc,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'Roboto Mono, monospace',
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${cat.label}${cat.count}次',
+                          style: TextStyle(
+                            color: isDark ? Colors.white.withValues(alpha: 0.5) : const Color(0xFF64748B),
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 14),
+            // 近7天趋势
+            Text(
+              '近7天灵力',
+              style: TextStyle(
+                color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 80,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: daily7.map((d) {
+                  final maxEnergy = daily7.map((e) => e.energy).reduce((a, b) => a > b ? a : b);
+                  final barH = maxEnergy > 0 ? (d.energy / maxEnergy * 36).clamp(2.0, 36.0) : 2.0;
+                  final isToday = d.date == DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 1),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (d.energy > 0)
+                            Text(
+                              d.energy.toString(),
+                              maxLines: 1,
+                              style: TextStyle(fontSize: 8, color: tc, fontWeight: FontWeight.w600),
+                            ),
+                          const SizedBox(height: 2),
+                          Container(
+                            height: barH,
+                            decoration: BoxDecoration(
+                              color: isToday ? tc : tc.withValues(alpha: isDark ? 0.5 : 0.35),
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${d.date.month}/${d.date.day}',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 8,
+                              color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            if (distribution.length >= 2) ...[
+              const SizedBox(height: 14),
+              // 热门项目
+              Text(
+                '热门项目',
+                style: TextStyle(
+                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...distribution.map((d) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            d.exerciseName,
+                            style: TextStyle(
+                              color: isDark ? Colors.white70 : const Color(0xFF333842),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            '${d.count}次 · ${formatEnergy(d.totalEnergy)}灵力',
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              color: tc,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              fontFamily: 'Roboto Mono, monospace',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )),
+            ],
+          ],
         ],
       ),
     );

@@ -99,6 +99,34 @@ flutter build apk --release
 - 功能阶段：至少运行 `flutter analyze`；核心数值功能还需要补单元测试或写清手工验收数据。
 - UI 阶段：同时检查日常模式和修炼模式，避免文字溢出、主题硬编码和布局遮挡。
 
+## 阶段 5：运动统计（2026-05-17）
+
+### 目标
+基于现有 `CultivationSystem.history`（`List<ExerciseRecord>`）在仙府 Tab 新增运动统计卡片，展示分类汇总和历史趋势。
+
+### 新增文件
+- `lib/utils/exercise_stats.dart` — 纯计算 utility，从 `List<ExerciseRecord>` 生成统计数据
+
+### 修改文件
+- `lib/screens/home_screen.dart` — 仙府 Tab 中插入统计卡片
+
+### 不可改规则
+- 不改 `ExerciseCalculator`、`CultivationConfig`、边际递减公式
+- 不改 `ExerciseRecord` 字段
+- 不新增外部依赖或云同步
+- 统计仅基于现有 `history` 数据，最多 100 条记录
+
+### UI 规格
+- 卡片标题区 + 分类汇总行（有氧/爆发/力量/耐力）
+- 近期 7 天灵力趋势（简略柱状或列表）
+- 空数据状态友好提示
+- 遵循设计规范：BaseCard、统一圆角 16、间距 4/8/16/24
+
+### 验收
+- `flutter analyze` 零错误
+- 模拟器仙府 Tab 统计卡片正常显示
+- 空数据状态可用
+
 ## 已知风险
 - `flutter analyze` 曾在 120 秒内未返回；阶段 2 诊断为 SDK cache 权限/锁文件与 Git `safe.directory` 问题叠加导致，提权并临时配置 safe.directory 后可运行。
 - 本机 `FLUTTER_STORAGE_BASE_URL` 环境变量指向清华镜像（`https://mirrors.tuna.tsinghua.edu.cn/flutter`），缺少部分 Android debug artifacts。当前通过每次执行 Flutter 命令前 `export FLUTTER_STORAGE_BASE_URL="https://storage.flutter-io.cn"` 覆盖解决。
